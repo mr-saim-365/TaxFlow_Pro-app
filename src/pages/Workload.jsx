@@ -7,31 +7,35 @@ import { STAFF, staffById } from '../data/seed'
 import { Badge, CAP_TONE, Portrait, ServiceTag, Stat, Empty } from '../components/ui'
 import Select from '../components/Select'
 import { fmtDate } from '../lib/format'
+import { useScopedTF } from '../scope'
+import { useViewer } from '../auth'
 
 const D = 864e5
 
 export default function Workload() {
-  const s = useTF()
+  const s = useScopedTF()
+  const { all, me } = useViewer()
+  const TEAM = all ? STAFF : STAFF.filter((x) => x.id === me)
   const [who, setWho] = useState('')
   const [due, setDue] = useState('open')
   const now = Date.now()
-  const stats = useMemo(() => Object.fromEntries(STAFF.map((x) => [x.id, staffStats(s, x.id, now)])), [s.tasks, s.clients]) // eslint-disable-line
+  const stats = useMemo(() => Object.fromEntries(TEAM.map((x) => [x.id, staffStats(s, x.id, now)])), [s.tasks, s.clients, TEAM]) // eslint-disable-line
   const tasks = s.tasks.filter((t) => (!who || t.staffId === who) && (due === 'done' ? t.status === 'Done' : t.status === 'Open') && (due !== 'week' || (new Date(t.due).getTime() >= now && new Date(t.due).getTime() < now + 7 * D)) && (due !== 'overdue' || new Date(t.due).getTime() < now)).sort((a, b) => (due === 'done' ? b.doneAt.localeCompare(a.doneAt) : a.due.localeCompare(b.due)))
-  const totals = STAFF.reduce((a, x) => ({ open: a.open + stats[x.id].open.length, week: a.week + stats[x.id].dueWeek, overdue: a.overdue + stats[x.id].overdue, over: a.over + (stats[x.id].capacity === 'Overloaded' ? 1 : 0) }), { open: 0, week: 0, overdue: 0, over: 0 })
+  const totals = TEAM.reduce((a, x) => ({ open: a.open + stats[x.id].open.length, week: a.week + stats[x.id].dueWeek, overdue: a.overdue + stats[x.id].overdue, over: a.over + (stats[x.id].capacity === 'Overloaded' ? 1 : 0) }), { open: 0, week: 0, overdue: 0, over: 0 })
   return (
     <div className="animate-rise">
-      <div className="mb-5 max-w-3xl"><p className="eyebrow mb-1.5">Module 4B.7 · Team workload</p><h1 className="text-3xl font-semibold">Team capacity</h1><p className="mt-1.5 text-slate text-[15px]">Who is working on what, how close each person is to capacity, and what is due. Reassigning or completing work updates every count at once.</p></div>
+      <div className="mb-5 max-w-3xl"><p className="eyebrow mb-1.5">Module 4B.7 · Team workload</p><h1 className="text-3xl font-semibold">{all ? 'Team capacity' : 'My workload'}</h1><p className="mt-1.5 text-slate text-[15px]">Who is working on what, how close each person is to capacity, and what is due. Reassigning or completing work updates every count at once.</p></div>
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <Stat label="Open tasks" value={totals.open} icon={Briefcase} />
         <Stat label="Due this week" value={totals.week} icon={CalendarClock} />
         <Stat label="Overdue" value={totals.overdue} icon={AlertTriangle} tone={totals.overdue ? 'wine' : undefined} />
-        <Stat label="Overloaded staff" value={totals.over} icon={Users} sub="Active clients above capacity" />
+        {all ? <Stat label="Overloaded staff" value={totals.over} icon={Users} sub="Active clients above capacity" /> : <Stat label="Your capacity" value={stats[me]?.capacity || "Normal"} icon={Users} sub={`${stats[me]?.active ?? 0} active clients of ${TEAM[0]?.capacity ?? 0} planned`} />}
       </div>
 
       <section className="card overflow-x-auto mb-5">
         <table className="w-full text-sm min-w-[880px]">
           <thead className="bg-mist/60 text-left text-xs uppercase tracking-wide text-slate"><tr>{['Team member', 'Active clients', 'Capacity', 'Returns in progress', 'Completed', 'Due this week', 'Overdue'].map((h) => <th key={h} className="px-4 py-2.5 font-semibold">{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-line">{STAFF.map((x) => { const st = stats[x.id]; return (
+          <tbody className="divide-y divide-line">{TEAM.map((x) => { const st = stats[x.id]; return (
             <tr key={x.id} className={clsx('cursor-pointer hover:bg-mist/40', who === x.id && 'bg-wine-light/40')} onClick={() => setWho(who === x.id ? '' : x.id)}>
               <td className="px-4 py-3"><span className="flex items-center gap-3"><Portrait a={x} className="h-9 w-9" /><span><span className="block font-semibold">{x.name}</span><span className="text-xs text-slate">{x.title}</span></span></span></td>
               <td className="px-4 py-3 num"><b>{st.active}</b> <span className="text-slate">/ {x.capacity}</span></td>
@@ -47,9 +51,9 @@ export default function Workload() {
 
       <section className="card">
         <div className="flex flex-wrap items-center justify-between gap-2.5 p-4 border-b border-line">
-          <h2 className="font-sans font-semibold">{who ? `${staffById(who).name}’s tasks` : 'All tasks'}</h2>
+          <h2 className="font-sans font-semibold">{!all ? 'Your tasks' : who ? `${staffById(who).name}’s tasks` : 'All tasks'}</h2>
           <div className="flex flex-wrap gap-2">
-            <Select size="sm" menuWidth={250} value={who} onChange={setWho} ariaLabel="Team member" options={[{ value: '', label: 'Everyone' }, ...STAFF.map((x) => ({ value: x.id, label: x.name, hint: x.title, icon: <Portrait a={x} className="h-6 w-6 !rounded-full" /> }))]} />
+            {all && <Select size="sm" menuWidth={250} value={who} onChange={setWho} ariaLabel="Team member" options={[{ value: '', label: 'Everyone' }, ...STAFF.map((x) => ({ value: x.id, label: x.name, hint: x.title, icon: <Portrait a={x} className="h-6 w-6 !rounded-full" /> }))]} />}
             <div className="flex max-w-full overflow-x-auto no-scrollbar rounded-lg border border-line bg-paper p-0.5" role="group" aria-label="Due">{[['open', 'All open'], ['week', 'Due this week'], ['overdue', 'Overdue'], ['done', 'Completed']].map(([k, t]) => <button key={k} onClick={() => setDue(k)} aria-pressed={due === k} className={clsx('h-8 px-2.5 sm:px-3 rounded-md text-sm font-medium whitespace-nowrap shrink-0', due === k ? 'bg-ink text-white' : 'text-slate')}>{t}</button>)}</div>
           </div>
         </div>
@@ -62,7 +66,7 @@ export default function Workload() {
             </div>
             {late && <AlertTriangle className="h-4 w-4 text-bad" aria-label="Overdue" />}
             <label className="flex items-center gap-2 text-sm"><span className="sr-only">Reassign</span><Portrait a={staffById(t.staffId)} className="h-7 w-7 rounded-full" />
-              <Select size="sm" menuWidth={260} value={t.staffId} disabled={t.status === 'Done'} onChange={(v) => { s.reassignTask(t.id, v); s.toast(`Reassigned to ${staffById(v).name}. Counts updated.`) }} ariaLabel={`Reassign ${t.title} for ${c.business || c.name}`} options={STAFF.filter((x) => x.services.includes(t.service) || x.id === t.staffId).map((x) => { const st = staffStats(s, x.id, now); return { value: x.id, label: x.name, hint: `${st.capacity} · ${st.active}/${x.capacity} active`, dot: { Normal: '#3f7a4f', 'Near Capacity': '#a86410', Overloaded: '#a3392f' }[st.capacity] } })} />
+              {all ? <Select size="sm" menuWidth={260} value={t.staffId} disabled={t.status === 'Done'} onChange={(v) => { s.reassignTask(t.id, v); s.toast(`Reassigned to ${staffById(v).name}. Counts updated.`) }} ariaLabel={`Reassign ${t.title} for ${c.business || c.name}`} options={STAFF.filter((x) => x.services.includes(t.service) || x.id === t.staffId).map((x) => { const st = staffStats(s, x.id, now); return { value: x.id, label: x.name, hint: `${st.capacity} · ${st.active}/${x.capacity} active`, dot: { Normal: '#3f7a4f', 'Near Capacity': '#a86410', Overloaded: '#a3392f' }[st.capacity] } })} /> : <span className="text-sm text-slate">{t.status === 'Done' ? 'Completed' : 'Assigned to you'}</span>}
             </label>
           </li>) })}</ul>
         {!tasks.length && <div className="p-5"><Empty icon={CheckCircle2} title="Nothing here" text="No tasks match these filters." /></div>}

@@ -7,6 +7,8 @@ import { financials, filingCalendar } from '../data/seed'
 import { Stat, Badge, ServiceTag } from '../components/ui'
 import Select from '../components/Select'
 import { usd, fmtDate } from '../lib/format'
+import { useScopedTF } from '../scope'
+import { useViewer } from '../auth'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 const REV = '#8b5a2b', EXP = '#c9974f'
@@ -59,7 +61,8 @@ function CashLine({ rows }) {
 }
 
 export default function Financials() {
-  const s = useTF()
+  const s = useScopedTF()
+  const { all } = useViewer()
   const [who, setWho] = useState('firm')
   const [fy, setFy] = useState(2026)
   const [q, setQ] = useState(0)
@@ -83,21 +86,22 @@ export default function Financials() {
   return (
     <div className="animate-rise">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div className="max-w-3xl"><p className="eyebrow mb-1.5">Module 4B.5 · Financial dashboard</p><h1 className="text-3xl font-semibold">Financial snapshot</h1><p className="mt-1.5 text-slate text-[15px]">Sample reporting figures for the firm, or for a sample business client. Tax preparation progress and invoices come live from the CRM.</p></div>
-        <div className="flex flex-wrap gap-2">
+        <div className="max-w-3xl"><p className="eyebrow mb-1.5">Module 4B.5 · Financial dashboard</p><h1 className="text-3xl font-semibold">{all ? 'Financial snapshot' : 'My clients: billing and filings'}</h1><p className="mt-1.5 text-slate text-[15px]">{all ? 'Sample reporting figures for the firm, or for a sample business client. Tax preparation progress and invoices come live from the CRM.' : 'Billing and filing progress for the clients you look after. Firm revenue and expenses are visible to the firm administrator only.'}</p></div>
+        {all && <div className="flex flex-wrap gap-2">
           <Select size="md" menuWidth={280} value={who} onChange={setWho} ariaLabel="Whose figures" options={[{ value: 'firm', label: 'Harborline firm practice', hint: 'Firm revenue, expenses and filings', icon: <Building2 className="h-4 w-4 text-wine" /> }, { value: 'client', label: 'Client: Blue Agave Taqueria LLC', hint: 'Sample client books', icon: <Store className="h-4 w-4 text-wine" /> }]} />
           <Select size="md" menuWidth={150} value={fy} onChange={setFy} ariaLabel="Fiscal year" options={[{ value: 2026, label: 'FY 2026' }, { value: 2025, label: 'FY 2025' }]} />
           <div className="flex rounded-lg border border-line bg-paper p-0.5" role="group" aria-label="Quarter">{[0, 1, 2, 3, 4].map((x) => <button key={x} onClick={() => setQ(x)} aria-pressed={q === x} className={clsx('h-9 px-3 rounded-md text-sm font-medium', q === x ? 'bg-ink text-white' : 'text-slate')}>{x ? `Q${x}` : 'Year'}</button>)}</div>
-        </div>
+        </div>}
       </div>
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 mb-5">
-        <Stat label="Revenue" value={usd(rev, true)} icon={TrendingUp} sub={prevRev ? `${rev >= prevRev ? '+' : ''}${Math.round(((rev - prevRev) / prevRev) * 100)}% vs FY ${fy - 1}` : `FY ${fy}${q ? ` Q${q}` : ''}`} />
+      <div className={clsx('grid grid-cols-2 gap-3 mb-5', all ? 'lg:grid-cols-5' : 'lg:grid-cols-2')}>
+        {all && <><Stat label="Revenue" value={usd(rev, true)} icon={TrendingUp} sub={prevRev ? `${rev >= prevRev ? '+' : ''}${Math.round(((rev - prevRev) / prevRev) * 100)}% vs FY ${fy - 1}` : `FY ${fy}${q ? ` Q${q}` : ''}`} />
         <Stat label="Expenses" value={usd(exp, true)} icon={TrendingDown} sub={`${Math.round((exp / rev) * 100)}% of revenue`} />
         <Stat label="Net cash flow" value={usd(net, true)} icon={Wallet} tone={net >= 0 ? 'ok' : undefined} sub={`Margin ${Math.round((net / rev) * 100)}%`} />
+        </>}
         <Stat label="Tax preparation complete" value={`${m.pct}%`} icon={ClipboardCheck} tone="wine" sub={`${m.filed} filed · ${m.inProg} in progress · ${m.tax.length} engaged`} />
         <Stat label="Pending invoices" value={usd(m.pendingTotal, true)} icon={Receipt} sub={`${m.pending.length} open · ${m.overdue.length} overdue · ${usd(m.monthlyRecurring, true)}/mo recurring`} />
       </div>
-      <div className="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 mb-4">
+      {all && <div className="grid lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] gap-4 mb-4">
         <section className="card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-sans font-semibold">Revenue vs expenses by month</h2><div className="flex items-center gap-4 text-sm"><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: REV }} />Revenue</span><span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-sm" style={{ background: EXP }} />Expenses</span><button className="btn btn-ghost btn-sm" onClick={() => setTable(!table)} aria-pressed={table}>{table ? <BarChart3 className="h-4 w-4" /> : <Table2 className="h-4 w-4" />}{table ? 'Chart' : 'Table'}</button></div></div>
           <div className="mt-3">{table ? <table className="w-full text-sm"><thead className="text-left text-xs text-slate"><tr><th className="py-1.5">Month</th><th>Revenue</th><th>Expenses</th><th>Net</th></tr></thead><tbody className="divide-y divide-line num">{rows.map((r) => <tr key={r.m}><td className="py-1.5">{MONTHS[r.m]} {fy}</td><td>{usd(r.revenue)}</td><td>{usd(r.expenses)}</td><td className={r.revenue - r.expenses < 0 ? 'text-bad' : ''}>{usd(r.revenue - r.expenses)}</td></tr>)}</tbody></table> : <Bars rows={rows} />}</div>
@@ -108,7 +112,7 @@ export default function Financials() {
           <div className="mt-2"><CashLine rows={rows} /></div>
           <p className="mt-2 text-sm">{net >= 0 ? 'Positive' : 'Negative'} net cash flow of <b>{usd(net)}</b> over the period{rows.length > 1 ? `, with the strongest month in ${MONTHS[rows.reduce((a, r) => (r.revenue - r.expenses > a.revenue - a.expenses ? r : a)).m]}` : ''}.</p>
         </section>
-      </div>
+      </div>}
       <div className="grid lg:grid-cols-2 gap-4">
         <section className="card p-5">
           <h2 className="font-sans font-semibold flex items-center gap-2"><CalendarClock className="h-4 w-4 text-wine" />Upcoming statutory filing dates</h2>

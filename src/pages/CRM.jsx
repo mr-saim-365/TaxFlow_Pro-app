@@ -8,11 +8,14 @@ import { Badge, StageBadge, ServiceTag, Drawer, Empty, Portrait, Stat } from '..
 import Select from '../components/Select'
 import { Thread } from '../components/shared'
 import { fmtDate, fmtDateTime, ago } from '../lib/format'
+import { useScopedTF } from '../scope'
+import { useViewer } from '../auth'
 
 const Pct = ({ v, tone = 'bg-wine' }) => <span className="flex items-center gap-2"><span className="h-1.5 w-16 rounded-full bg-mist overflow-hidden"><span className={clsx('block h-full rounded-full', v === 100 ? 'bg-sage' : tone)} style={{ width: `${v}%` }} /></span><span className="num text-xs">{v}%</span></span>
 
 export default function CRM() {
-  const s = useTF()
+  const s = useScopedTF()
+  const { all } = useViewer()
   const [sp, setSp] = useSearchParams()
   const tab = sp.get('tab') || 'pipeline'
   const [view, setView] = useState(() => (window.innerWidth < 768 ? 'table' : 'board'))
@@ -35,7 +38,7 @@ export default function CRM() {
         <div className="card p-3 mb-4 flex flex-wrap items-center gap-2.5">
           <label className="relative flex-1 min-w-[200px]"><span className="sr-only">Search clients</span><Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate" /><input className="field pl-9" placeholder="Search name, business, email or client number" value={q} onChange={(e) => setQ(e.target.value)} /></label>
           <div className="flex gap-1.5 overflow-x-auto no-scrollbar" role="group" aria-label="Service type">{['', ...SERVICE_IDS].map((x) => <button key={x || 'all'} onClick={() => setSvc(x)} aria-pressed={svc === x} className={clsx('chip shrink-0', svc === x ? 'bg-ink text-white' : 'hover:bg-line')}>{x || 'All services'}<span className="num opacity-70">{s.clients.filter((c) => !x || c.services.includes(x)).length}</span></button>)}</div>
-          <Select menuWidth={260} value={who} onChange={setWho} ariaLabel="Assigned accountant" options={[{ value: '', label: 'All staff', icon: <Users className="h-4 w-4 text-slate" /> }, ...STAFF.map((a) => ({ value: a.id, label: a.name, hint: a.title, icon: <Portrait a={a} className="h-6 w-6 !rounded-full" /> }))]} />
+          {all && <Select menuWidth={260} value={who} onChange={setWho} ariaLabel="Assigned accountant" options={[{ value: '', label: 'All staff', icon: <Users className="h-4 w-4 text-slate" /> }, ...STAFF.map((a) => ({ value: a.id, label: a.name, hint: a.title, icon: <Portrait a={a} className="h-6 w-6 !rounded-full" /> }))]} />}
         </div>
         {view === 'board' ? (
           <div className="grid grid-flow-col auto-cols-[minmax(230px,1fr)] gap-3 overflow-x-auto pb-3">
@@ -81,7 +84,8 @@ export default function CRM() {
 }
 
 function Reminders({ open }) {
-  const s = useTF()
+  const s = useScopedTF()
+  const { all } = useViewer()
   const [filter, setFilter] = useState('All')
   const lastRun = s.ruleRuns[0]
   const next = new Date(); next.setHours(8, 0, 0, 0); if (next.getTime() <= Date.now()) next.setDate(next.getDate() + 1)
@@ -96,10 +100,10 @@ function Reminders({ open }) {
         <Stat label="Next scheduled run" value={fmtDate(next, { weekday: 'short' }) + ' 8:00'} icon={Clock} sub={lastRun ? `Last run ${ago(lastRun.at)} (${lastRun.how.toLowerCase()}, ${lastRun.count} sent)` : 'Not run yet'} />
       </div>
       <section className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-sans font-semibold">Reminder rules</h2><p className="text-sm text-slate">Coded rules run every morning at 8:00. Email and text respect each client’s permission and opt-out; a portal notice always arrives.</p></div><button className="btn btn-wine" onClick={() => { const n = s.runRulesNow(); s.toast(n ? `Rules run: ${n} reminder${n === 1 ? '' : 's'} sent` : 'Rules run: nobody needs a reminder right now') }}><Play className="h-4 w-4" />Run rules now</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-sans font-semibold">Reminder rules</h2><p className="text-sm text-slate">Coded rules run every morning at 8:00. Email and text respect each client’s permission and opt-out; a portal notice always arrives.</p></div>{all && <button className="btn btn-wine" onClick={() => { const n = s.runRulesNow(); s.toast(n ? `Rules run: ${n} reminder${n === 1 ? '' : 's'} sent` : 'Rules run: nobody needs a reminder right now') }}><Play className="h-4 w-4" />Run rules now</button>}</div>
         <ul className="mt-4 grid md:grid-cols-2 gap-3">{RULES.map((r) => { const n = ruleMatches(s, r.id).length; const on = !!s.rules[r.id]; return (
           <li key={r.id} className={clsx('rounded-xl border p-4', on ? 'border-line bg-paper' : 'border-dashed border-line bg-mist/40')}>
-            <div className="flex items-start justify-between gap-3"><p className="font-semibold leading-snug">{r.name}</p><button role="switch" aria-checked={on} aria-label={`${r.name} ${on ? 'on' : 'off'}`} onClick={() => s.setRule(r.id, !on)} className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', on ? 'bg-sage' : 'bg-line')}><span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} /></button></div>
+            <div className="flex items-start justify-between gap-3"><p className="font-semibold leading-snug">{r.name}</p><button role="switch" disabled={!all} title={all ? undefined : 'Only the firm administrator can change reminder rules'} aria-checked={on} aria-label={`${r.name} ${on ? 'on' : 'off'}`} onClick={() => s.setRule(r.id, !on)} className={clsx('relative h-6 w-11 shrink-0 rounded-full transition-colors', on ? 'bg-sage' : 'bg-line')}><span className={clsx('absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all', on ? 'left-[22px]' : 'left-0.5')} /></button></div>
             <p className="mt-1 text-sm text-slate">{r.desc}</p>
             <p className="mt-2 text-xs font-semibold">{on ? <span className="text-wine">{n} client{n === 1 ? '' : 's'} match now</span> : <span className="text-slate">Paused</span>}</p>
           </li>) })}</ul>
@@ -126,7 +130,8 @@ function Reminders({ open }) {
 }
 
 function ClientPanel({ id, onClose }) {
-  const s = useTF()
+  const s = useScopedTF()
+  const { all } = useViewer()
   const c = s.clients.find((x) => x.id === id)
   const [tab, setTab] = useState('overview')
   const [note, setNote] = useState('')
@@ -160,7 +165,7 @@ function ClientPanel({ id, onClose }) {
           </dl>
           <section className="rounded-xl border border-line p-4">
             <label className="label" htmlFor="cl-staff">Assigned accountant</label>
-            <div className="flex items-center gap-3"><Portrait a={staffById(c.staffId)} className="h-10 w-10" /><Select id="cl-staff" full value={c.staffId} onChange={(v) => { s.reassignClient(c.id, v); s.toast(`Reassigned to ${staffById(v).name}. Workload updated.`) }} options={STAFF.map((a) => ({ value: a.id, label: a.name, hint: a.title, icon: <Portrait a={a} className="h-7 w-7 !rounded-full" /> }))} /></div>
+            <div className="flex items-center gap-3"><Portrait a={staffById(c.staffId)} className="h-10 w-10" />{all ? <Select id="cl-staff" full value={c.staffId} onChange={(v) => { s.reassignClient(c.id, v); s.toast(`Reassigned to ${staffById(v).name}. Workload updated.`) }} options={STAFF.map((a) => ({ value: a.id, label: a.name, hint: a.title, icon: <Portrait a={a} className="h-7 w-7 !rounded-full" /> }))} /> : <p className="font-semibold">{staffById(c.staffId).name}<span className="block text-xs font-normal text-slate">{staffById(c.staffId).title}</span></p>}</div>
           </section>
           <section className="rounded-xl border border-line p-4">
             <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-sans text-sm font-semibold flex items-center gap-2"><FileSignature className="h-4 w-4" />Engagement letter</h3><Badge tone={c.engagement.status === 'Signed' ? 'green' : c.engagement.status === 'Pending Signature' ? 'amber' : 'grey'}>{c.engagement.status}</Badge></div>

@@ -9,9 +9,10 @@ import Select from '../components/Select'
 import { Thread } from '../components/shared'
 import { fmtDate, fmtDateTime } from '../lib/format'
 import { useAuth, clientRef } from '../auth'
+import { useScopedTF } from '../scope'
 
 export function ClientPicker({ value, onChange, label = 'Demo: viewing as' }) {
-  const s = useTF()
+  const s = useScopedTF()
   const list = s.clients.filter((c) => c.stage !== 'Lead')
   return (
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-line bg-paper px-4 py-2.5">

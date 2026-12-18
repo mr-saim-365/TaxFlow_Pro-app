@@ -86,6 +86,16 @@ How it works:
 - Reset demo restores the data and leaves you signed in.
 - This is a front-end demo sign-in for the concept build. A real deployment needs server-side authentication.
 
+### Who sees what (data isolation)
+
+| Account | Sees |
+|---|---|
+| Accountant or other staff member | Only the clients they look after (as assigned accountant or through one of their tasks), their own tasks and meetings, and those clients' documents, invoices, messages and alerts. Team Workload becomes My workload; the Financial Dashboard shows billing and filings for their clients without firm revenue or expenses. They can't reassign clients or tasks, change reminder rules or run them for the whole firm, and they don't see the client-only Portal or the public pages in the bar. A note at the top of each page says so. |
+| Firm administrator | Everything: Every client and staff member, firm revenue and expenses, reassignment, reminder rules, the client views and Reset demo. |
+| Client | Their own file only (see above). |
+
+The rules live in `src/auth.js` (`canSee`, `useViewer`) and `src/scope.js`, which hands each firm page only the signed-in person's records. Opening another person's record by link shows nothing. Store actions, such as workflow runs and reminders, still run on the full data. With sign-in off, everyone sees everything, as the spec's role switcher requires.
+
 ## Seed and reset
 `src/data/seed.js` generates 42 clients, their documents, organizers, engagement letters, tasks, meetings and
 invoices from a fixed seed, plus two fiscal years of firm and client financials. **Reset demo** restores it.

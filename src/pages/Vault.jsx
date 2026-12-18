@@ -11,14 +11,15 @@ import { FileLine, DropZone } from '../components/shared'
 import { ClientPicker } from './Portal'
 import { fmtDate } from '../lib/format'
 import { useAuth, clientRef } from '../auth'
+import { useScopedTF } from '../scope'
 
 export default function Vault() {
-  const s = useTF()
+  const s = useScopedTF()
   const mine = clientRef(useAuth((a) => a.user))
   const c = mine ? s.clients.find((x) => x.id === mine) : s.clients.find((x) => x.id === s.vaultClient) || s.clients.find((x) => x.stage !== 'Lead')
   const [cat, setCat] = useState('all')
   const [year, setYear] = useState('all')
-  const [modeSel, setMode] = useState('client')
+  const [modeSel, setMode] = useState(() => (useAuth.getState().user?.role === 'staff' ? 'staff' : 'client'))
   const mode = mine ? 'client' : modeSel
   const [target, setTarget] = useState('')
   const [note, setNote] = useState({})

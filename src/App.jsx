@@ -25,7 +25,7 @@ export default function App() {
       <Route element={<Shell />}>
         <Route index element={<Website />} />
         <Route path="portal" element={<Guard group="Client"><Portal /></Guard>} />
-        <Route path="vault" element={<Guard group="Client"><Vault /></Guard>} />
+        <Route path="vault" element={<Guard group="Client" staff><Vault /></Guard>} />
         <Route path="booking" element={<Booking />} />
         <Route path="crm" element={<Guard group="Team"><CRM /></Guard>} />
         <Route path="workload" element={<Guard group="Team"><Workload /></Guard>} />

@@ -65,6 +65,27 @@ email and SMS go only with the client’s permission and never after an opt-out 
 7. **Team Workload:** reassign one of Laura Chen’s tasks to Ruth Adeyemi; complete a return.
 8. **Financial Dashboard:** tax preparation completion and pending invoices reflect the changes.
 
+## Sign-in (switchable)
+
+The Team 4 spec asks for **no login wall** on the QA demo link, so sign-in is controlled by one setting:
+
+| `VITE_REQUIRE_LOGIN` | What happens |
+|---|---|
+| `true` (or unset under `npm run dev`) | Sign-in is on for firm staff (every view) and clients (Client Portal and Document Vault, own file only). The public website and Appointment Booking stay open to everyone. |
+| `false` | No login. The role switcher opens every view straight away, exactly as the spec requires. |
+
+- If the setting isn't set, `npm run dev` has sign-in **on**.
+- `npm run build` and Vercel leave it **off**, unless you add `VITE_REQUIRE_LOGIN=true` to the Vercel environment variables.
+- Every person's email and password is listed in **`CREDENTIALS.md`**. Clients in the Lead stage have no portal account yet.
+
+How it works:
+- Code lives in `src/auth.js`, `src/pages/Login.jsx` and `src/components/Auth.jsx`. Accounts are in `src/data/accounts.js`, stored as SHA-256 hashes of `email|password`.
+- Opening a protected view while signed out goes to `/login` and returns to that view afterwards. Staff land on `/crm` and clients on `/portal`.
+- Five wrong passwords pause sign-in for 30 seconds.
+- "Keep me signed in" keeps the session for 30 days. Without it, the session lasts until the browser tab closes, up to 12 hours.
+- Reset demo restores the data and leaves you signed in.
+- This is a front-end demo sign-in for the concept build. A real deployment needs server-side authentication.
+
 ## Seed and reset
 `src/data/seed.js` generates 42 clients, their documents, organizers, engagement letters, tasks, meetings and
 invoices from a fixed seed, plus two fiscal years of firm and client financials. **Reset demo** restores it.

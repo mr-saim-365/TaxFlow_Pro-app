@@ -8,6 +8,7 @@ import { Badge, Portrait, ServiceTag } from '../components/ui'
 import Select from '../components/Select'
 import { Thread } from '../components/shared'
 import { fmtDate, fmtDateTime } from '../lib/format'
+import { useAuth, clientRef } from '../auth'
 
 export function ClientPicker({ value, onChange, label = 'Demo: viewing as' }) {
   const s = useTF()
@@ -27,8 +28,10 @@ export function clientDeadlines(c) {
 
 export default function Portal() {
   const s = useTF()
-  const c = s.clients.find((x) => x.id === s.portalClient) || s.clients.find((x) => x.stage !== 'Lead')
+  const mine = clientRef(useAuth((a) => a.user))
+  const c = mine ? s.clients.find((x) => x.id === mine) : s.clients.find((x) => x.id === s.portalClient) || s.clients.find((x) => x.stage !== 'Lead')
   const [tab, setTab] = useState('overview')
+  if (!c) return <div className="mx-auto max-w-md py-16 text-center"><h1 className="text-2xl font-semibold">We couldn't find your client file</h1><p className="mt-2 text-slate">It may have been removed when the demo data was reset. Please sign out and sign in again, or contact the firm.</p></div>
   const st = staffById(c.staffId)
   const steps = onboardingSteps(c, s.meetings)
   const pct = onboardingPct(c, s.meetings)
@@ -39,7 +42,7 @@ export default function Portal() {
   const link = { letter: () => document.getElementById('letter')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), organizer: () => document.getElementById('organizer')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
   return (
     <div className="animate-rise">
-      <ClientPicker value={c.id} onChange={s.setPortalClient} />
+      {!mine && <ClientPicker value={c.id} onChange={s.setPortalClient} />}
       <header className="card overflow-hidden">
         <div className="bg-bar px-5 sm:px-7 py-6 text-white">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-rose">Module 4B.2 · Client portal</p>

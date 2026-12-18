@@ -10,17 +10,21 @@ const DOTS = { Missing: '#a3392f', Uploaded: '#a86410', Reviewed: '#3f7a4f', Ver
 import { FileLine, DropZone } from '../components/shared'
 import { ClientPicker } from './Portal'
 import { fmtDate } from '../lib/format'
+import { useAuth, clientRef } from '../auth'
 
 export default function Vault() {
   const s = useTF()
-  const c = s.clients.find((x) => x.id === s.vaultClient) || s.clients.find((x) => x.stage !== 'Lead')
+  const mine = clientRef(useAuth((a) => a.user))
+  const c = mine ? s.clients.find((x) => x.id === mine) : s.clients.find((x) => x.id === s.vaultClient) || s.clients.find((x) => x.stage !== 'Lead')
   const [cat, setCat] = useState('all')
   const [year, setYear] = useState('all')
-  const [mode, setMode] = useState('client')
+  const [modeSel, setMode] = useState('client')
+  const mode = mine ? 'client' : modeSel
   const [target, setTarget] = useState('')
   const [note, setNote] = useState({})
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
+  if (!c) return <div className="mx-auto max-w-md py-16 text-center"><h1 className="text-2xl font-semibold">We couldn't find your client file</h1><p className="mt-2 text-slate">It may have been removed when the demo data was reset. Please sign out and sign in again, or contact the firm.</p></div>
   const miss = missingDocs(c)
   const years = [...new Set(c.docs.map((d) => d.year))].sort((a, b) => b - a)
   const list = c.docs.filter((d) => (cat === 'all' || d.cat === cat) && (year === 'all' || d.year === +year))
@@ -30,14 +34,14 @@ export default function Vault() {
   const up = (docId) => (files) => { const d = c.docs.find((x) => x.id === docId); s.uploadFiles(c.id, docId, files); s.toast(`${files.length === 1 ? files[0].name : `${files.length} files`} added to “${d.name}”`) }
   return (
     <div className="animate-rise">
-      <ClientPicker value={c.id} onChange={s.setVaultClient} />
+      {!mine && <ClientPicker value={c.id} onChange={s.setVaultClient} />}
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow mb-1.5">Module 4B.3 · Document vault</p>
           <h1 className="text-3xl font-semibold">{c.business || c.name}: documents</h1>
           <p className="mt-1.5 text-slate text-[15px]">Folders by document type instead of email attachments. Files stay in this browser in the demo.</p>
         </div>
-        <div className="flex rounded-lg border border-line bg-paper p-0.5" role="group" aria-label="View as">{[['client', UserRound, 'Client view'], ['staff', Users, 'Staff view']].map(([k, I, t]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={clsx('flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-medium', mode === k ? 'bg-ink text-white' : 'text-slate')}><I className="h-4 w-4" />{t}</button>)}</div>
+        {!mine && <div className="flex rounded-lg border border-line bg-paper p-0.5" role="group" aria-label="View as">{[['client', UserRound, 'Client view'], ['staff', Users, 'Staff view']].map(([k, I, t]) => <button key={k} onClick={() => setMode(k)} aria-pressed={mode === k} className={clsx('flex items-center gap-1.5 h-9 px-3 rounded-md text-sm font-medium', mode === k ? 'bg-ink text-white' : 'text-slate')}><I className="h-4 w-4" />{t}</button>)}</div>}
       </div>
 
       <div className={clsx('mb-5 flex flex-wrap items-center gap-4 rounded-2xl border px-5 py-4', miss.length ? 'border-bad/25 bg-bad/5' : 'border-sage/30 bg-sage/8')} role="status">
